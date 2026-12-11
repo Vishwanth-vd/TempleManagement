@@ -10,14 +10,20 @@ export default function RegisterPage() {
     name: "",
     mobileNumber: "",
     email: "",
-    address: "",
+    building: "",
+    district: "",
+    pinCode: "",
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: name === "pinCode" ? value.replace(/\D/g, "").slice(0, 6) : value,
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -120,19 +126,56 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-label font-bold text-secondary mb-1">
-              Residential Address *
-            </label>
-            <textarea
-              name="address"
-              required
-              rows={2}
-              value={formData.address}
-              onChange={handleChange}
-              placeholder="Door No, Street Name, City, Pincode"
-              className="w-full px-3 py-2 bg-surface text-on-surface text-xs rounded-xl border border-border focus:outline-none focus:border-primary resize-none"
-            />
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-label font-bold text-secondary mb-1">
+                Building / Street *
+              </label>
+              <input
+                type="text"
+                name="building"
+                required
+                value={formData.building}
+                onChange={handleChange}
+                placeholder="e.g. 14 Sannadhi Street"
+                className="w-full px-3 py-2 bg-surface text-on-surface text-xs rounded-xl border border-border focus:outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-label font-bold text-secondary mb-1">
+                  District *
+                </label>
+                <input
+                  type="text"
+                  name="district"
+                  required
+                  value={formData.district}
+                  onChange={handleChange}
+                  placeholder="e.g. Madurai"
+                  className="w-full px-3 py-2 bg-surface text-on-surface text-xs rounded-xl border border-border focus:outline-none focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-label font-bold text-secondary mb-1">
+                  PIN Code (Postal Code) *
+                </label>
+                <input
+                  type="text"
+                  name="pinCode"
+                  required
+                  maxLength={6}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  value={formData.pinCode}
+                  onChange={handleChange}
+                  placeholder="625001"
+                  className="w-full px-3 py-2 bg-surface text-on-surface text-xs rounded-xl border border-border focus:outline-none focus:border-primary font-mono"
+                />
+              </div>
+            </div>
           </div>
 
           <div>

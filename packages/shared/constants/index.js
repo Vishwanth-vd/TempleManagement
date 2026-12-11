@@ -19,6 +19,9 @@ module.exports = {
   // Mobile Validation: 10 digit Indian standard
   MOBILE_REGEX: /^[6-9]\d{9}$/,
 
+  // Postal PIN Code Validation: 6 digit Indian postal code
+  PIN_CODE_REGEX: /^\d{6}$/,
+
   // Standard Pagination Defaults
   DEFAULT_PAGE: 1,
   DEFAULT_PAGE_SIZE: 20

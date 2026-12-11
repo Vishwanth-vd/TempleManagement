@@ -2,8 +2,29 @@ import React, { useState, useEffect } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { defaultAvatar } from "@/assets";
 
+function parseLegacyAddress(rawAddress = "") {
+  const str = String(rawAddress || "").trim();
+  if (!str) return { building: "", district: "", pinCode: "" };
+  let pinCode = "";
+  let remainder = str;
+  const pinMatch = str.match(/(?:-|,|\s)\s*(\d{6})\s*$/);
+  if (pinMatch) {
+    pinCode = pinMatch[1];
+    remainder = str.slice(0, pinMatch.index).trim().replace(/[,\-]+$/, "").trim();
+  }
+  const lastCommaIdx = remainder.lastIndexOf(",");
+  if (lastCommaIdx !== -1) {
+    return {
+      building: remainder.slice(0, lastCommaIdx).trim(),
+      district: remainder.slice(lastCommaIdx + 1).trim(),
+      pinCode,
+    };
+  }
+  return { building: remainder, district: "", pinCode };
+}
+
 /**
- * EditProfileModal — Update member name, mobile number, address, and avatar photo.
+ * EditProfileModal — Update member name, mobile number, address fields, and avatar photo.
  * Streams photo via multipart FormData to Cloudinary / server upload pipeline.
  */
 export default function EditProfileModal({
@@ -16,15 +37,20 @@ export default function EditProfileModal({
 }) {
   const [name, setName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
-  const [address, setAddress] = useState("");
+  const [building, setBuilding] = useState("");
+  const [district, setDistrict] = useState("");
+  const [pinCode, setPinCode] = useState("");
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
 
   useEffect(() => {
     if (isOpen && member) {
+      const parsed = parseLegacyAddress(member.address);
       setName(member.name || "");
       setMobileNumber(member.mobileNumber || "");
-      setAddress(member.address || "");
+      setBuilding(member.building || parsed.building || "");
+      setDistrict(member.district || parsed.district || "");
+      setPinCode(member.pinCode || parsed.pinCode || "");
       setPhotoFile(null);
       setPhotoPreview(member.profilePhotoUrl || null);
     }
@@ -41,10 +67,20 @@ export default function EditProfileModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const cleanedBuilding = building.trim();
+    const cleanedDistrict = district.trim();
+    const cleanedPinCode = pinCode.trim();
+    const formattedAddress = [cleanedBuilding, cleanedDistrict]
+      .filter(Boolean)
+      .join(", ") + (cleanedPinCode ? ` - ${cleanedPinCode}` : "");
+
     const formData = new FormData();
     formData.append("name", name.trim());
     formData.append("mobileNumber", mobileNumber.trim());
-    formData.append("address", address.trim());
+    formData.append("building", cleanedBuilding);
+    formData.append("district", cleanedDistrict);
+    formData.append("pinCode", cleanedPinCode);
+    formData.append("address", formattedAddress);
     if (photoFile) {
       formData.append("profilePhoto", photoFile);
     }
@@ -127,17 +163,53 @@ export default function EditProfileModal({
             />
           </div>
 
-          <div>
-            <label className="block font-label font-bold text-secondary mb-1">
-              Residential Address *
-            </label>
-            <textarea
-              rows={2}
-              required
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-border bg-surface text-secondary focus:outline-none focus:ring-2 focus:ring-primary"
-            />
+          <div className="space-y-3">
+            <div>
+              <label className="block font-label font-bold text-secondary mb-1">
+                Building / Street *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. 14 Sannadhi Street"
+                value={building}
+                onChange={(e) => setBuilding(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-border bg-surface text-secondary focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-label font-bold text-secondary mb-1">
+                  District *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Madurai"
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-border bg-surface text-secondary focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block font-label font-bold text-secondary mb-1">
+                  PIN Code (Postal Code) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  placeholder="625001"
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="w-full p-2.5 rounded-xl border border-border bg-surface text-secondary font-mono focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            </div>
           </div>
 
           <div>

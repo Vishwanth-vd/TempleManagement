@@ -3,6 +3,7 @@ const API_BASE_URL =
 const CLIENT_SERVER_ORIGIN =
   import.meta.env.VITE_CLIENT_SERVER_ORIGIN || 'http://localhost:5001';
 const ADMIN_SERVER_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/admin\/?$/, '');
+const REQUEST_TIMEOUT_MS = 15000;
 
 const STORAGE_KEYS = {
   ADMIN: 'temple_admin_user',
@@ -26,10 +27,24 @@ async function request(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal || controller.signal
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Connection timed out. Please verify the admin server is reachable.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   let payload = null;
   try {
@@ -67,6 +82,38 @@ function normalizeProofUrl(url) {
     return `${CLIENT_SERVER_ORIGIN}${url}`;
   }
   return url;
+}
+
+function parseAddressParts(rawAddress = '') {
+  const str = String(rawAddress || '').trim();
+  if (!str) return { building: '', district: '', pinCode: '' };
+
+  let pinCode = '';
+  let remainder = str;
+  const pinMatch = str.match(/(?:-|,|\s)\s*(\d{6})\s*$/);
+  if (pinMatch) {
+    pinCode = pinMatch[1];
+    remainder = str.slice(0, pinMatch.index).trim().replace(/[,\-]+$/, '').trim();
+  }
+
+  const lastCommaIdx = remainder.lastIndexOf(',');
+  if (lastCommaIdx !== -1) {
+    return {
+      building: remainder.slice(0, lastCommaIdx).trim(),
+      district: remainder.slice(lastCommaIdx + 1).trim(),
+      pinCode
+    };
+  }
+
+  return { building: remainder, district: '', pinCode };
+}
+
+function formatAddress({ building = '', district = '', pinCode = '' } = {}) {
+  const b = String(building).trim();
+  const d = String(district).trim();
+  const p = String(pinCode).trim();
+  const locality = [b, d].filter(Boolean).join(', ');
+  return p ? `${locality}${locality ? ' - ' : ''}${p}` : locality;
 }
 
 export const api = {
@@ -227,7 +274,43 @@ export const api = {
 
   // Member Management & Fraud Oversight (SRS 9.5, 7)
   getMembers: async () => {
-    return request('/members');
+    const res = await request('/members');
+    if (Array.isArray(res?.data)) {
+      res.data = res.data.map((m) => {
+        const parsed = parseAddressParts(m.address);
+        const building = (m.building || parsed.building || '').trim();
+        const district = (m.district || parsed.district || '').trim();
+        const pinCode = (m.pinCode || parsed.pinCode || '').trim();
+        const address = m.address || formatAddress({ building, district, pinCode });
+        return {
+          ...m,
+          building,
+          district,
+          pinCode,
+          address
+        };
+      });
+    }
+    return res;
+  },
+
+  updateMemberAddress: async (memberId, { building, district, pinCode }) => {
+    const cleanedBuilding = (building || '').trim();
+    const cleanedDistrict = (district || '').trim();
+    const cleanedPinCode = String(pinCode || '').trim();
+
+    if (!cleanedBuilding) throw new Error('Building / Street is required.');
+    if (!cleanedDistrict) throw new Error('District is required.');
+    if (!/^\d{6}$/.test(cleanedPinCode)) throw new Error('Valid 6-digit PIN Code is required.');
+
+    return request(`/members/${encodeURIComponent(memberId)}/address`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        building: cleanedBuilding,
+        district: cleanedDistrict,
+        pinCode: cleanedPinCode
+      })
+    });
   },
 
   getMemberFraudHistory: async (memberId) => {

@@ -9,7 +9,10 @@ export const mockProfileData = {
     name: "Ramesh ",
     email: "ramesh@example.com",
     mobileNumber: "+91 98765 43210",
-    address: "24 Sannathi Street, Madurai, Tamil Nadu - 625001",
+    building: "24 Sannathi Street",
+    district: "Madurai",
+    pinCode: "625001",
+    address: "24 Sannathi Street, Madurai - 625001",
     profilePhotoUrl: sampleAvatar,
     hasRedBorder: false, // Set to true to test red border state
     fakePaymentCount: 0,

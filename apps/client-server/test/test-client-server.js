@@ -177,7 +177,9 @@ async function runTests() {
         name: 'Suresh Kumar',
         email: 'suresh@bathirakaali.org',
         mobileNumber: '9876543210',
-        address: '12 Temple Street, Mysore',
+        building: '12 Temple Street',
+        district: 'Madurai',
+        pinCode: '625001',
         password: 'SecurePassword123!'
       }
     };
@@ -189,6 +191,31 @@ async function runTests() {
     middleware(req, res, next);
 
     assert.strictEqual(nextCalled, true);
+  });
+
+  await asyncTest('Validation Middleware rejects registration missing Building, District, or valid PIN Code', async () => {
+    const req = {
+      body: {
+        name: 'Suresh Kumar',
+        email: 'suresh@bathirakaali.org',
+        mobileNumber: '9876543210',
+        building: '',
+        district: 'Madurai',
+        pinCode: '123',
+        password: 'SecurePassword123!'
+      }
+    };
+    let statusSent = null;
+    let jsonSent = null;
+    const res = {
+      status(code) { statusSent = code; return this; },
+      json(payload) { jsonSent = payload; }
+    };
+
+    validateRequest(validateRegistration)(req, res, () => {});
+    assert.strictEqual(statusSent, 400);
+    assert.strictEqual(jsonSent.success, false);
+    assert.strictEqual(jsonSent.error.code, ErrorCode.VALIDATION_ERROR);
   });
 
   await asyncTest('In-Memory Cache Middleware stores and serves HIT', async () => {

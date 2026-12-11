@@ -1,7 +1,12 @@
 import React from 'react';
 import { formatCurrencyINR, formatDateIN, getInitials } from '../../../utils/formatters';
 
-export default function MembersTable({ members, onOpenFraudHistory, onToggleRedBorder }) {
+export default function MembersTable({
+  members,
+  onOpenFraudHistory,
+  onToggleRedBorder,
+  onEditAddress
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse text-body-sm">
@@ -76,8 +81,29 @@ export default function MembersTable({ members, onOpenFraudHistory, onToggleRedB
                   </div>
                 </td>
 
-                <td className="py-3.5 px-4 text-xs text-on-surface-muted max-w-[180px]">
-                  <span className="line-clamp-2">{member.address}</span>
+                <td className="py-3.5 px-4 text-xs text-on-surface-muted max-w-[220px]">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-secondary font-medium truncate" title={member.building || member.address}>
+                        {member.building || member.address}
+                      </div>
+                      {(member.district || member.pinCode) && (
+                        <div className="text-[11px] text-on-surface-muted font-mono truncate">
+                          {[member.district, member.pinCode ? `PIN: ${member.pinCode}` : ''].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </div>
+                    {onEditAddress && (
+                      <button
+                        type="button"
+                        onClick={() => onEditAddress(member)}
+                        className="p-1 rounded-lg text-on-surface-muted hover:text-primary hover:bg-primary/10 transition shrink-0"
+                        title="Edit Address"
+                      >
+                        <span className="material-symbols-outlined text-sm">edit</span>
+                      </button>
+                    )}
+                  </div>
                 </td>
 
                 <td className="py-3.5 px-4">

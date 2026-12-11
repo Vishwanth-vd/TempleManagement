@@ -1,4 +1,4 @@
-const { MOBILE_REGEX } = require('../constants');
+const { MOBILE_REGEX, PIN_CODE_REGEX } = require('../constants');
 
 let contracts;
 try {
@@ -6,7 +6,70 @@ try {
 } catch {
   contracts = require('../../contracts');
 }
-const { PaymentMode, TargetAudience } = require('../../contracts');
+const { PaymentMode, TargetAudience } = contracts;
+
+/**
+ * Parses a legacy single-string address ("building, district - pinCode") into parts.
+ * @param {string} rawAddress
+ * @returns {{ building: string, district: string, pinCode: string }}
+ */
+function parseAddressParts(rawAddress = '') {
+  const str = String(rawAddress || '').trim();
+  if (!str) return { building: '', district: '', pinCode: '' };
+
+  let pinCode = '';
+  let remainder = str;
+  const pinMatch = str.match(/(?:-|,|\s)\s*(\d{6})\s*$/);
+  if (pinMatch) {
+    pinCode = pinMatch[1];
+    remainder = str.slice(0, pinMatch.index).trim().replace(/[,\-]+$/, '').trim();
+  }
+
+  const lastCommaIdx = remainder.lastIndexOf(',');
+  if (lastCommaIdx !== -1) {
+    return {
+      building: remainder.slice(0, lastCommaIdx).trim(),
+      district: remainder.slice(lastCommaIdx + 1).trim(),
+      pinCode
+    };
+  }
+
+  return { building: remainder, district: '', pinCode };
+}
+
+/**
+ * Formats structured address fields into a single readable address string.
+ * @param {{ building?: string, district?: string, pinCode?: string }} data
+ * @returns {string}
+ */
+function formatAddress({ building = '', district = '', pinCode = '' } = {}) {
+  const b = String(building).trim();
+  const d = String(district).trim();
+  const p = String(pinCode).trim();
+  if (!b && !d && !p) return '';
+  const locality = [b, d].filter(Boolean).join(', ');
+  return p ? `${locality}${locality ? ' - ' : ''}${p}` : locality;
+}
+
+/**
+ * Validates the three mandatory address components: Building / Street, District, and PIN Code.
+ * @param {Object} data
+ * @returns {{ isValid: boolean, errors: string[] }}
+ */
+function validateAddressFields(data = {}) {
+  const errors = [];
+  if (!data.building || typeof data.building !== 'string' || data.building.trim().length === 0) {
+    errors.push('Building / Street is required.');
+  }
+  if (!data.district || typeof data.district !== 'string' || data.district.trim().length === 0) {
+    errors.push('District is required.');
+  }
+  const pinCode = data.pinCode !== undefined && data.pinCode !== null ? String(data.pinCode).trim() : '';
+  if (!pinCode || !PIN_CODE_REGEX.test(pinCode)) {
+    errors.push('Valid 6-digit PIN Code is required.');
+  }
+  return { isValid: errors.length === 0, errors };
+}
 
 function validateRegistration(data) {
   const errors = [];
@@ -19,8 +82,9 @@ function validateRegistration(data) {
   if (!data.mobileNumber || !MOBILE_REGEX.test(data.mobileNumber)) {
     errors.push('Valid 10-digit mobile number is required.');
   }
-  if (!data.address || typeof data.address !== 'string' || data.address.trim().length === 0) {
-    errors.push('Address is required.');
+  const addressValidation = validateAddressFields(data);
+  if (!addressValidation.isValid) {
+    errors.push(...addressValidation.errors);
   }
   if (!data.password || typeof data.password !== 'string' || data.password.length < 8) {
     errors.push('Password must be at least 8 characters long.');
@@ -93,6 +157,9 @@ function validateNotification(data) {
 }
 
 module.exports = {
+  parseAddressParts,
+  formatAddress,
+  validateAddressFields,
   validateRegistration,
   validateContributionSubmission,
   validateOfflineContribution,

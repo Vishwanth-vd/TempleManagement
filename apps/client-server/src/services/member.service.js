@@ -6,6 +6,27 @@ try {
 }
 const { Member } = database;
 
+let shared;
+try {
+  shared = require('@temple/shared');
+} catch {
+  shared = require('../../../../packages/shared');
+}
+const { validateAddressFields, formatAddress, parseAddressParts } = shared;
+
+function formatMemberAddressFields(member) {
+  const parsed = parseAddressParts(member.address);
+  const building = (member.building || parsed.building || '').trim();
+  const district = (member.district || parsed.district || '').trim();
+  const pinCode = (member.pinCode || parsed.pinCode || '').trim();
+  return {
+    building,
+    district,
+    pinCode,
+    address: member.address || formatAddress({ building, district, pinCode })
+  };
+}
+
 class MemberService {
   /**
    * Retrieve Member Profile
@@ -18,12 +39,13 @@ class MemberService {
       throw err;
     }
 
+    const addr = formatMemberAddressFields(member);
     return {
       id: member._id,
       name: member.name,
       email: member.email,
       mobileNumber: member.mobileNumber,
-      address: member.address,
+      ...addr,
       profilePhotoUrl: member.profilePhotoUrl,
       hasRedBorder: Boolean(member.hasRedBorder),
       fakePaymentCount: member.fakePaymentCount || 0,
@@ -61,17 +83,44 @@ class MemberService {
     }
 
     if (updates.name) member.name = updates.name.trim();
-    if (updates.address) member.address = updates.address.trim();
+
+    const hasStructuredAddress =
+      updates.building !== undefined ||
+      updates.district !== undefined ||
+      updates.pinCode !== undefined;
+
+    if (hasStructuredAddress) {
+      const currentAddr = formatMemberAddressFields(member);
+      const nextAddress = {
+        building: updates.building !== undefined ? updates.building : currentAddr.building,
+        district: updates.district !== undefined ? updates.district : currentAddr.district,
+        pinCode: updates.pinCode !== undefined ? updates.pinCode : currentAddr.pinCode
+      };
+      const validation = validateAddressFields(nextAddress);
+      if (!validation.isValid) {
+        const err = new Error(validation.errors[0]);
+        err.status = 400;
+        throw err;
+      }
+      member.building = String(nextAddress.building).trim();
+      member.district = String(nextAddress.district).trim();
+      member.pinCode = String(nextAddress.pinCode).trim();
+      member.address = formatAddress(nextAddress);
+    } else if (updates.address) {
+      member.address = updates.address.trim();
+    }
+
     if (updates.profilePhotoUrl !== undefined) member.profilePhotoUrl = updates.profilePhotoUrl;
 
     await member.save();
 
+    const addr = formatMemberAddressFields(member);
     return {
       id: member._id,
       name: member.name,
       email: member.email,
       mobileNumber: member.mobileNumber,
-      address: member.address,
+      ...addr,
       profilePhotoUrl: member.profilePhotoUrl,
       hasRedBorder: Boolean(member.hasRedBorder),
       fakePaymentCount: member.fakePaymentCount || 0

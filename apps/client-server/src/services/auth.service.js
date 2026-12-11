@@ -13,6 +13,14 @@ try {
 }
 const { Member } = database;
 
+let shared;
+try {
+  shared = require('@temple/shared');
+} catch {
+  shared = require('../../../../packages/shared');
+}
+const { formatAddress, parseAddressParts } = shared;
+
 class AuthService {
   /**
    * Register a new member
@@ -45,11 +53,18 @@ class AuthService {
     const verificationToken = generateSecureToken(32);
     const verificationExpires = new Date(Date.now() + EMAIL_VERIFICATION_EXPIRY_MS);
 
+    const building = String(data.building || '').trim();
+    const district = String(data.district || '').trim();
+    const pinCode = String(data.pinCode || '').trim();
+
     const member = new Member({
       name: data.name.trim(),
       email,
       mobileNumber,
-      address: data.address.trim(),
+      building,
+      district,
+      pinCode,
+      address: formatAddress({ building, district, pinCode }),
       profilePhotoUrl: data.profilePhotoUrl || null,
       passwordHash,
       isEmailVerified: false,
@@ -148,6 +163,11 @@ class AuthService {
       { expiresIn: env.JWT_EXPIRES_IN }
     );
 
+    const parsedAddr = parseAddressParts(member.address);
+    const building = (member.building || parsedAddr.building || '').trim();
+    const district = (member.district || parsedAddr.district || '').trim();
+    const pinCode = (member.pinCode || parsedAddr.pinCode || '').trim();
+
     return {
       token,
       member: {
@@ -155,7 +175,10 @@ class AuthService {
         name: member.name,
         email: member.email,
         mobileNumber: member.mobileNumber,
-        address: member.address,
+        building,
+        district,
+        pinCode,
+        address: member.address || formatAddress({ building, district, pinCode }),
         profilePhotoUrl: member.profilePhotoUrl,
         hasRedBorder: Boolean(member.hasRedBorder),
         fakePaymentCount: member.fakePaymentCount || 0

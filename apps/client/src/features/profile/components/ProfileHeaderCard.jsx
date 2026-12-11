@@ -73,7 +73,20 @@ export default function ProfileHeaderCard({
       {/* Address */}
       <div className="bg-surface-muted/60 rounded-xl p-3 text-xs text-on-surface-muted border border-border flex items-start gap-2">
         <MaterialIcon name="home" className="text-primary text-base shrink-0 mt-0.5" />
-        <span className="leading-relaxed">{member.address}</span>
+        <div className="leading-relaxed">
+          {member.building || member.district || member.pinCode ? (
+            <>
+              <div className="text-secondary font-medium">{member.building || member.address}</div>
+              {(member.district || member.pinCode) && (
+                <div className="text-[11px] text-on-surface-muted font-mono">
+                  {[member.district, member.pinCode ? `PIN: ${member.pinCode}` : ""].filter(Boolean).join(" · ")}
+                </div>
+              )}
+            </>
+          ) : (
+            <span>{member.address}</span>
+          )}
+        </div>
       </div>
 
       {/* Account Actions */}

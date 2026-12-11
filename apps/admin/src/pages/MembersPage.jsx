@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { EmptyState, LoadingState, PageHeader } from '../components/ui';
-import { MembersTable, FraudHistoryModal } from '../features/members/components';
+import { MembersTable, FraudHistoryModal, EditAddressModal } from '../features/members/components';
 
 export default function MembersPage() {
   const [members, setMembers] = useState([]);
@@ -10,6 +10,12 @@ export default function MembersPage() {
   const [selectedMember, setSelectedMember] = useState(null);
   const [fraudHistory, setFraudHistory] = useState([]);
   const [fraudModalOpen, setFraudModalOpen] = useState(false);
+
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState(null);
+  const [addressForm, setAddressForm] = useState({ building: '', district: '', pinCode: '' });
+  const [addressError, setAddressError] = useState('');
+  const [savingAddress, setSavingAddress] = useState(false);
 
   useEffect(() => {
     loadMembers();
@@ -57,6 +63,45 @@ export default function MembersPage() {
     }
   };
 
+  const handleOpenEditAddress = (member) => {
+    setEditingMember(member);
+    setAddressForm({
+      building: member.building || '',
+      district: member.district || '',
+      pinCode: member.pinCode || ''
+    });
+    setAddressError('');
+    setAddressModalOpen(true);
+  };
+
+  const handleSaveAddress = async (e) => {
+    e.preventDefault();
+    if (!addressForm.building.trim()) {
+      setAddressError('Building / Street is required.');
+      return;
+    }
+    if (!addressForm.district.trim()) {
+      setAddressError('District is required.');
+      return;
+    }
+    if (!/^\d{6}$/.test(addressForm.pinCode.trim())) {
+      setAddressError('Valid 6-digit PIN Code (Postal Code) is required.');
+      return;
+    }
+
+    try {
+      setSavingAddress(true);
+      await api.updateMemberAddress(editingMember._id, addressForm);
+      setAddressModalOpen(false);
+      setEditingMember(null);
+      loadMembers();
+    } catch (err) {
+      setAddressError(err.message);
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
   const redBorderCount = members.filter((m) => m.hasRedBorder).length;
 
   return (
@@ -98,6 +143,7 @@ export default function MembersPage() {
             members={members}
             onOpenFraudHistory={handleOpenFraudHistory}
             onToggleRedBorder={handleToggleRedBorder}
+            onEditAddress={handleOpenEditAddress}
           />
         )}
       </div>
@@ -108,6 +154,17 @@ export default function MembersPage() {
         member={selectedMember}
         fraudHistory={fraudHistory}
         onToggleRedBorder={handleToggleRedBorder}
+      />
+
+      <EditAddressModal
+        isOpen={addressModalOpen}
+        onClose={() => setAddressModalOpen(false)}
+        member={editingMember}
+        form={addressForm}
+        onFormChange={setAddressForm}
+        onSubmit={handleSaveAddress}
+        error={addressError}
+        isSaving={savingAddress}
       />
     </div>
   );

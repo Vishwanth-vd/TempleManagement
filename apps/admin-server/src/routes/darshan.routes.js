@@ -1,28 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const { successResponse, errorResponse, ErrorCode } = require('@temple/contracts');
-const { DarshanSettings } = require('@temple/database');
+const { DarshanSettings, isDatabaseConnected } = require('@temple/database');
 const { adminAuthMiddleware } = require('../middlewares/auth.middleware');
+const { fallbackStore } = require('../services/fallbackStore');
 
 // GET /api/v1/admin/darshan-settings
 router.get('/', adminAuthMiddleware, async (req, res) => {
   try {
+    if (!isDatabaseConnected()) {
+      return res.json(successResponse(fallbackStore.darshanSettings));
+    }
+
     let settings = await DarshanSettings.findOne();
     if (!settings) {
-      settings = {
-        dailyKaryakrams: [
-          { time: '05:30 AM', title: 'Suprabhata Seva', details: 'Awakening of deities' },
-          { time: '06:30 AM', title: 'Vishwaroopa Darshan', details: 'First morning darshan' },
-          { time: '08:00 AM', title: 'Kala Sandhi Pooja & Abhishekam', details: 'Ceremonial bath' },
-          { time: '11:30 AM', title: 'Uchikala Pooja & Maha Naivedyam', details: 'Midday archana' },
-          { time: '05:00 PM', title: 'Sayarakshai Pooja', details: 'Twilight deeparadhana' },
-          { time: '08:30 PM', title: 'Ardhajama Pooja', details: 'Night prayers and closing' }
-        ],
-        poojaTimings: 'Morning: 6:00 AM - 12:30 PM | Evening: 4:30 PM - 9:00 PM',
-        openingHours: '05:00 AM',
-        closingHours: '09:15 PM',
-        generalInfo: 'Traditional attire mandatory. Special queues for elders.'
-      };
+      settings = fallbackStore.darshanSettings;
     }
     return res.json(successResponse(settings));
   } catch (error) {
@@ -33,6 +25,16 @@ router.get('/', adminAuthMiddleware, async (req, res) => {
 // PUT /api/v1/admin/darshan-settings
 router.put('/', adminAuthMiddleware, async (req, res) => {
   try {
+    if (!isDatabaseConnected()) {
+      const target = fallbackStore.darshanSettings;
+      if (req.body.dailyKaryakrams) target.dailyKaryakrams = req.body.dailyKaryakrams;
+      if (req.body.poojaTimings) target.poojaTimings = req.body.poojaTimings;
+      if (req.body.openingHours) target.openingHours = req.body.openingHours;
+      if (req.body.closingHours) target.closingHours = req.body.closingHours;
+      if (req.body.generalInfo !== undefined) target.generalInfo = req.body.generalInfo;
+      return res.json(successResponse(target, 'Darshan schedule updated successfully'));
+    }
+
     let settings = await DarshanSettings.findOne();
     if (!settings) {
       settings = new DarshanSettings(req.body);

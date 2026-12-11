@@ -20,7 +20,7 @@ try {
 } catch {
   database = require('../../../../packages/database');
 }
-const { Admin } = database;
+const { Admin, isDatabaseConnected } = database;
 
 let shared;
 try {
@@ -40,6 +40,12 @@ router.post('/login', async (req, res) => {
     const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json(errorResponse(ErrorCode.VALIDATION_ERROR, 'Email and password are required.'));
+    }
+
+    if (!isDatabaseConnected()) {
+      return res.status(503).json(
+        errorResponse(ErrorCode.INTERNAL_SERVER_ERROR, 'Database is unavailable. Please try again shortly.')
+      );
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
@@ -81,6 +87,12 @@ router.post('/login', async (req, res) => {
 // GET /api/v1/admin/auth/me
 router.get('/me', adminAuthMiddleware, async (req, res) => {
   try {
+    if (!isDatabaseConnected()) {
+      return res.status(503).json(
+        errorResponse(ErrorCode.INTERNAL_SERVER_ERROR, 'Database is unavailable. Please try again shortly.')
+      );
+    }
+
     const dbAdmin = await Admin.findById(req.admin._id).select('-passwordHash');
     if (!dbAdmin) {
       return res.status(401).json(errorResponse(ErrorCode.UNAUTHORIZED, 'Admin account no longer exists.'));
@@ -101,6 +113,12 @@ router.post('/forgot-password', async (req, res) => {
     const { email } = req.body || {};
     if (!email || !String(email).trim()) {
       return res.status(400).json(errorResponse(ErrorCode.VALIDATION_ERROR, 'Admin email is required.'));
+    }
+
+    if (!isDatabaseConnected()) {
+      return res.status(503).json(
+        errorResponse(ErrorCode.INTERNAL_SERVER_ERROR, 'Database is unavailable. Please try again shortly.')
+      );
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
@@ -139,6 +157,12 @@ router.post('/reset-password', async (req, res) => {
     if (!token || !newPassword || String(newPassword).length < 8) {
       return res.status(400).json(
         errorResponse(ErrorCode.VALIDATION_ERROR, 'Valid reset token and a new password (min 8 characters) are required.')
+      );
+    }
+
+    if (!isDatabaseConnected()) {
+      return res.status(503).json(
+        errorResponse(ErrorCode.INTERNAL_SERVER_ERROR, 'Database is unavailable. Please try again shortly.')
       );
     }
 

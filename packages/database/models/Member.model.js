@@ -18,9 +18,23 @@ const MemberSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
-    address: {
+    building: {
       type: String,
       required: true,
+      trim: true
+    },
+    district: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    pinCode: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    address: {
+      type: String,
       trim: true
     },
     profilePhotoUrl: {
@@ -68,6 +82,13 @@ const MemberSchema = new mongoose.Schema(
     timestamps: true
   }
 );
+
+MemberSchema.pre('validate', function syncFormattedAddress(next) {
+  if (this.building && this.district && this.pinCode) {
+    this.address = `${this.building.trim()}, ${this.district.trim()} - ${this.pinCode.trim()}`;
+  }
+  next();
+});
 
 // Partial unique index: mobile and email are unique only among active accounts
 // This allows deleted members to reuse their mobile or email upon registering a fresh account.
